@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5-in-1 Media Player</title>
+<style>
+  :root{
+    --bg:#0b0f14;
+    --panel:#141a22;
+    --panel-2:#1b232e;
+    --line:#26313e;
+    --text:#e8eef6;
+    --muted:#8fa0b3;
+    --accent:#3ea6ff;
+    --accent-2:#1f6fd0;
+    --danger:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:radial-gradient(1200px 600px at 50% -10%, #17212c 0%, var(--bg) 60%);
+    color:var(--text);
+    font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  header{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;
+    padding:14px 18px;
+    border-bottom:1px solid var(--line);
+    background:rgba(11,15,20,.85);
+    position:sticky;top:0;z-index:10;
+    backdrop-filter:blur(8px);
+  }
+  h1{font-size:16px;margin:0 12px 0 0;font-weight:650;letter-spacing:.2px}
+  h1 span{color:var(--muted);font-weight:400}
+  .spacer{flex:1}
+  button{
+    font:inherit;color:var(--text);
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:9px;
+    padding:8px 13px;
+    cursor:pointer;
+    transition:background .15s,border-color .15s,transform .05s;
+    white-space:nowrap;
+  }
+  button:hover{background:#232e3b;border-color:#34445a}
+  button:active{transform:translateY(1px)}
+  button.primary{background:var(--accent-2);border-color:#2b7ee0}
+  button.primary:hover{background:#2a7bd6}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .hint{color:var(--muted);font-size:12.5px;padding:0 18px 12px}
+
+  /* view tabs */
+  .tabs{display:flex;gap:6px;padding:0 18px}
+  .tab{background:transparent;border:1px solid transparent;border-bottom:0;color:var(--muted);
+       border-radius:9px 9px 0 0;padding:8px 15px;font-size:13px}
+  .tab:hover{color:var(--text)}
+  .tab.active{background:var(--panel);border-color:var(--line);color:var(--text)}
+  [hidden]{display:none !important}
+
+  /* video editor */
+  #editorView{padding:0 18px 22px}
+  .editor{background:var(--panel);border:1px solid var(--line);border-radius:0 12px 12px 12px;
+          display:flex;flex-direction:column;height:calc(100vh - 220px);min-height:440px;overflow:hidden}
+  .ed-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;background:var(--panel-2);border-bottom:1px solid var(--line)}
+  .ed-head .ed-title{font-size:13px;font-weight:650;margin-right:6px}
+  .ed-head select{flex:1 1 220px;min-width:0;font:inherit;font-size:13px;color:var(--text);background:#0f151c;
+                  border:1px solid var(--line);border-radius:9px;padding:9px 10px}
+  .ed-head button{padding:8px 11px;font-size:13px}
+  .ed-link{display:flex;flex-wrap:wrap;gap:7px;padding:8px 10px;background:var(--panel-2);border-bottom:1px solid var(--line)}
+  .ed-link input{flex:1 1 180px;min-width:0;font:inherit;font-size:13px;color:var(--text);background:#0f151c;
+                border:1px solid var(--line);border-radius:9px;padding:9px 10px}
+  .ed-link input::placeholder{color:#5d6f83}
+  .ed-link input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(62,166,255,.2)}
+  .ed-link button{padding:8px 11px;font-size:13px;flex:0 0 auto}
+  .ed-link .ed-open{display:none;align-items:center;padding:8px 11px;font-size:13px;border-radius:9px;white-space:nowrap;
+                    border:1px solid var(--line);background:var(--panel);color:var(--text);text-decoration:none;flex:0 0 auto}
+  .ed-link .ed-open:hover{border-color:var(--accent);color:var(--accent)}
+  .ed-link .ed-open.show{display:inline-flex}
+  .ed-main{flex:1;min-height:0;display:flex}
+  .ed-stage{position:relative;flex:1 1 auto;min-width:0;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .ed-stage video{width:100%;height:100%;object-fit:contain;background:#000}
+  .ed-stage video.none{display:none}
+  .ed-empty{position:absolute;margin:0;padding:0 24px;color:#93a4b8;font-size:13px;text-align:center;max-width:46ch;line-height:1.6}
+  .ed-stage .embed{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;display:none}
+  .ed-stage.embedmode .embed{display:block;z-index:2}
+  .ed-stage.embedmode video{visibility:hidden}
+  .ed-side{flex:0 0 300px;display:flex;flex-direction:column;gap:9px;padding:14px;border-left:1px solid var(--line);background:var(--panel-2);overflow:auto}
+  .ed-row{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .ed-row b{font-size:13px;color:var(--text);letter-spacing:0;text-transform:none}
+  .ed-side input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+  .ed-btns{display:flex;flex-wrap:wrap;gap:7px}
+  .ed-btns button{flex:1 1 120px;padding:8px 10px;font-size:12.5px}
+  .ed-note{margin:0;font-size:11.5px;color:var(--muted);line-height:1.5}
+  .ed-foot{display:flex;flex-wrap:wrap;align-items:center;gap:9px;padding:9px 10px;border-top:1px solid var(--line);
+           background:var(--panel-2);font-size:12.5px;color:var(--muted)}
+  .ed-foot .grow{flex:1}
+  @media (max-width:900px){
+    .editor{height:auto;min-height:0}
+    .ed-main{flex-direction:column}
+    .ed-stage{aspect-ratio:16/9;flex:0 0 auto}
+    .ed-side{flex:1 1 auto;border-left:0;border-top:1px solid var(--line)}
+  }
+
+  main{
+    display:grid;
+    grid-template-columns:repeat(12,1fr);
+    gap:14px;
+    padding:16px 18px 26px;
+  }
+  /* 12-column grid: two big boxes on the top row, three boxes below. */
+  .cell{grid-column:span 4;display:flex;flex-direction:column;min-width:0}
+  .cell.wide{grid-column:span 6}
+
+  .frame{
+    position:relative;
+    aspect-ratio:16/9;
+    background:linear-gradient(160deg,#161d26,#0e131a);
+    border:1px solid var(--line);
+    border-radius:12px;
+    overflow:hidden;
+    box-shadow:0 6px 22px rgba(0,0,0,.35);
+  }
+  .frame.dragover{border-color:var(--accent);box-shadow:0 0 0 2px rgba(62,166,255,.35)}
+  .frame video{
+    width:100%;height:100%;object-fit:contain;background:#000;display:block;
+  }
+  .frame video:not([src]){opacity:0}
+
+  /* empty state */
+  .drop{
+    position:absolute;inset:0;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+    text-align:center;padding:12px;cursor:pointer;
+    border:2px dashed #2b3746;border-radius:12px;margin:8px;
+  }
+  .drop:hover{border-color:#3d5470;background:rgba(62,166,255,.05)}
+  .drop .num{
+    font-size:20px;font-weight:700;color:#4a6076;
+  }
+  .drop .txt{font-size:12.5px;color:var(--muted);max-width:22ch}
+  .drop .plus{font-size:22px;color:var(--accent)}
+  .frame.loaded .drop{display:none}
+
+  .badge{
+    position:absolute;top:8px;left:8px;
+    font-size:11px;letter-spacing:.4px;text-transform:uppercase;
+    background:rgba(0,0,0,.62);
+    border:1px solid rgba(255,255,255,.14);
+    border-radius:6px;padding:3px 7px;color:#cfe3f8;
+    pointer-events:none;
+  }
+  .clear{
+    position:absolute;top:6px;right:6px;
+    width:28px;height:28px;padding:0;line-height:1;
+    border-radius:50%;font-size:14px;
+    background:rgba(0,0,0,.6);border-color:rgba(255,255,255,.16);
+    display:none;
+  }
+  .frame.loaded .clear{display:block}
+  .clear:hover{background:var(--danger);border-color:var(--danger);color:#fff}
+
+  .bar{
+    display:flex;align-items:center;gap:8px;margin-top:8px;min-width:0;
+  }
+  .name{
+    flex:1;min-width:0;
+    font-size:12.5px;color:var(--muted);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .bar button{padding:5px 9px;font-size:12px;border-radius:7px}
+  .muted-off{color:var(--danger)}
+  .bar .links{padding:5px 8px}
+
+  /* link bar, one per slot */
+  .urlrow{display:none;gap:7px;margin-top:9px}
+  .cell.urling .urlrow{display:flex}
+  .urlrow input{
+    flex:1;min-width:0;font:inherit;font-size:12.5px;color:var(--text);
+    background:#0f151c;border:1px solid var(--line);border-radius:8px;padding:7px 10px;
+  }
+  .urlrow input::placeholder{color:#5d6f83}
+  .urlrow input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(62,166,255,.2)}
+  .urlrow button{padding:6px 11px;font-size:12px;border-radius:8px}
+  .msg{display:none;margin:7px 0 0;font-size:11.5px;color:#ffb4a2;line-height:1.35}
+  .cell.hasmsg .msg{display:block}
+
+  /* website player sits on top of the video element */
+  .frame .embed{position:absolute;inset:0;border:0;width:100%;height:100%;background:#000;display:none}
+  .frame.embedmode .embed{display:block;z-index:1}
+  .frame.embedmode video{visibility:hidden}
+  .frame.embedmode .badge{display:none}
+  .frame .badge,.frame .clear{z-index:3}
+  .frame .drop{z-index:2}
+  /* "Open in a new tab" for a page from another website */
+  .frame .opennew{display:none;position:absolute;right:8px;bottom:8px;z-index:4;padding:5px 9px;
+    font-size:11.5px;color:#dbe7f3;background:rgba(12,18,25,.86);border:1px solid var(--line);
+    border-radius:7px;text-decoration:none}
+  .frame.sitenew .opennew{display:block}
+  .frame .opennew:hover{border-color:var(--accent);color:#fff}
+
+  input[type=file]{display:none}
+
+  @media (max-width:1000px){
+    main{grid-template-columns:1fr 1fr}
+    .cell,.cell.wide{grid-column:span 1}
+    /* the last box takes the whole bottom row, so no empty space is left */
+    .cell:last-child{grid-column:span 2}
+  }
+  @media (max-width:620px){
+    main{grid-template-columns:1fr}
+    .cell,.cell.wide{grid-column:span 1}
+    .cell:last-child{grid-column:span 1}
+    header{padding:12px}
+    h1{width:100%}
+  }
+
+  /* box size levels: 1 = small boxes in one row, 4 = one box per row */
+  body.zoom-1 main{grid-template-columns:repeat(5,1fr)}
+  body.zoom-1 .cell,
+  body.zoom-1 .cell.wide{grid-column:span 1}
+
+  body.zoom-3 main{grid-template-columns:1fr 1fr}
+  body.zoom-3 .cell,
+  body.zoom-3 .cell.wide{grid-column:span 1}
+  body.zoom-3 .cell.wide:first-child{grid-column:span 2}
+
+  body.zoom-4 main{grid-template-columns:1fr}
+  body.zoom-4 .cell,
+  body.zoom-4 .cell.wide{grid-column:span 1}
+
+  @media (max-width:1000px){
+    body.zoom-1 main{grid-template-columns:1fr 1fr}
+    body.zoom-1 .cell.wide:first-child{grid-column:span 2}
+  }
+  @media (max-width:620px){
+    body.zoom-1 main,
+    body.zoom-3 main,
+    body.zoom-4 main{grid-template-columns:1fr}
+    body.zoom-1 .cell.wide:first-child,
+    body.zoom-3 .cell.wide:first-child{grid-column:span 1}
+  }
+
+  .sizelbl{font-size:12px;color:var(--muted);margin-left:6px}
+  /* a short message under the top buttons, only when there is one */
+  .links-note{flex:1 1 100%;font-size:12px;color:var(--muted)}
+  .links-note.ok{color:#8fe3b0}
+  .links-note:empty{display:none}
+
+  /* one box takes the whole screen */
+  body.focusing{overflow:hidden}
+  body.focusing main{grid-template-columns:1fr;padding:12px 14px}
+  body.focusing .cell{display:none}
+  body.focusing .cell.focus{display:flex;grid-column:span 1}
+  body.focusing .cell.focus .frame{aspect-ratio:auto;height:calc(100vh - 290px);min-height:200px;border-radius:10px}
+  body.focusing .cell.focus .bar{margin-top:8px;padding:0 2px 2px}
+  .bar .big,.bar .pip,.bar .fs{padding:5px 8px}
+
+  /* per-box media controls: position, time and volume */
+  .media{display:none;align-items:center;gap:8px;margin-top:7px;min-width:0}
+  .cell.hasmedia .media{display:flex}
+  .media .t{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:34px;text-align:center}
+  .media input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:3px;
+                           background:#2c3949;outline:none;cursor:pointer;padding:0;border:0}
+  .media input[type=range]:disabled{opacity:.4;cursor:default}
+  .media input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--accent);border:0}
+  .media input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:var(--accent)}
+  .media .seek{flex:1;min-width:40px}
+  .media .volume{width:72px;flex:0 0 auto}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>5-in-1 Media Player <span>· five videos at once</span></h1>
+  <div class="spacer"></div>
+  <button id="playAll" class="primary">▶ Play all</button>
+  <button id="pauseAll">❚❚ Pause all</button>
+  <button id="muteAll">🔇 Mute all</button>
+  <button id="samples">Demo clips</button>
+  <button id="webdemo">Web demo</button>
+  <button id="clearAll">Clear all</button>
+  <button id="saveLinks" title="Save all your links into one file">⤓ Save links</button>
+  <button id="loadLinks" title="Load links from a file">⤒ Load links</button>
+  <input id="linksFile" type="file" accept=".json,application/json" aria-hidden="true" tabindex="-1" />
+  <span class="sizelbl">Box size</span>
+  <button id="smaller" title="Make each video box smaller">−</button>
+  <button id="bigger" title="Make each video box bigger">+</button>
+  <span class="links-note" id="linksNote"></span>
+</header>
+
+<p class="hint">Click a slot to pick a video file, or drop a file on it. Use <b>🔗</b> under a slot to play a link from the internet: a direct <b>.mp4</b> / <b>.webm</b> link, or a link from YouTube, Vimeo, Dailymotion or another video website. Press <b>space</b> to play or pause all. Each box has its own controls: the position bar and the time, the volume bar, <b>▣</b> for a small floating window, <b>⛶</b> for full screen, and <b>⤢</b> to show that box alone. Use <b>−</b> and <b>+</b> at the top to change the box size. In the <b>Video editor</b> tab, paste a link, pick a video from a box, or open a file. Set the start and the end, then save the cut. Links stay in their box when you reload the page. Files on your computer do not. To move your links to another computer, press <b>⤓ Save links</b>. That puts the links in one file. On the other computer, press <b>⤒ Load links</b> and pick that file.</p>
+
+<div class="tabs">
+  <button class="tab active" data-view="players">Video boxes</button>
+  <button class="tab" data-view="editor">Video editor</button>
+</div>
+
+<main id="grid"></main>
+
+<section id="editorView" hidden>
+  <div class="editor">
+    <div class="ed-head">
+      <span class="ed-title">Video editor</span>
+      <select id="edSource" aria-label="Choose a video to edit"></select>
+      <button id="edPick">Open a file</button>
+      <input id="edFile" type="file" accept="video/*" hidden />
+    </div>
+
+    <div class="ed-link">
+      <input id="edUrl" type="text" inputmode="url" spellcheck="false"
+             placeholder="Paste a link: MP4, YouTube, Vimeo, Dailymotion or another video website" aria-label="Link to play in the editor" />
+      <button id="edUrlGo">Play link</button>
+      <a id="edOpenTab" class="ed-open" href="#" target="_blank" rel="noreferrer noopener">Open in a new tab</a>
+    </div>
+
+    <div class="ed-main">
+      <div class="ed-stage">
+        <video id="edVideo" class="none" playsinline preload="metadata"></video>
+        <p class="ed-empty" id="edEmpty">Paste a link above, pick a box that has a video file, or press Open a file.</p>
+      </div>
+
+      <div class="ed-side">
+        <div class="ed-row"><span>Start</span><b id="edStartLbl">0:00.0</b></div>
+        <input id="edStart" type="range" min="0" max="1000" value="0" step="1" aria-label="Start of the cut" />
+        <div class="ed-row"><span>End</span><b id="edEndLbl">0:00.0</b></div>
+        <input id="edEnd" type="range" min="0" max="1000" value="1000" step="1" aria-label="End of the cut" />
+        <div class="ed-btns">
+          <button id="edSetStart">Set start here</button>
+          <button id="edSetEnd">Set end here</button>
+        </div>
+        <p class="ed-note" id="edLen">No video.</p>
+        <div class="ed-btns">
+          <button id="edPlay" class="primary">▶ Play the cut</button>
+          <button id="edStop">❚❚ Stop</button>
+        </div>
+        <div class="ed-btns">
+          <button id="edSave">⬇ Save the cut</button>
+          <button id="edFrame">⬇ Save this picture</button>
+        </div>
+        <p class="ed-note" id="edMsg"></p>
+      </div>
+    </div>
+
+    <div class="ed-foot">
+      <span id="edStatus">No video</span>
+      <span class="grow"></span>
+      <span class="ed-note">The cut is saved as a .webm file. This player plays that file.</span>
+    </div>
+  </div>
+</section>
+
+<script>
+const SLOTS = 5;
+const grid = document.getElementById('grid');
+const players = [];
+
+// Build the five player cells.
+for (let i = 0; i < SLOTS; i++) {
+  const cell = document.createElement('section');
+  cell.className = 'cell' + (i < 2 ? ' wide' : '');
+  cell.innerHTML = `
+    <div class="frame" data-slot="${i}">
+      <video playsinline preload="metadata"></video>
+      <span class="badge">Video ${i + 1}</span>
+      <button class="clear" title="Remove video">✕</button>
+      <a class="opennew" href="#" target="_blank" rel="noreferrer noopener">Open in a new tab</a>
+      <div class="drop" role="button" tabindex="0" aria-label="Add a video to slot ${i + 1}">
+        <span class="plus">＋</span>
+        <span class="num">Video ${i + 1}</span>
+        <span class="txt">Click for a file, or drag a video here. For a link, use 🔗 below.</span>
+      </div>
+    </div>
+    <div class="bar">
+      <button class="pp">▶</button>
+      <button class="mute" title="Mute this video">🔊</button>
+      <span class="name">Empty</span>
+      <button class="links" title="Play a link from the internet">🔗</button>
+      <button class="big" title="Fill the screen with this video">⤢</button>
+      <button class="pip" title="Play in a small floating window">▣</button>
+      <button class="fs" title="Full screen for this box">⛶</button>
+    </div>
+    <div class="media">
+      <span class="t now">0:00</span>
+      <input class="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Video position" />
+      <span class="t dur">0:00</span>
+      <input class="volume" type="range" min="0" max="1" step="0.02" value="1" aria-label="Volume" />
+    </div>
+    <div class="urlrow">
+      <input class="urlinput" type="text" inputmode="url" spellcheck="false"
+             placeholder="MP4 link, or a link from YouTube, Vimeo, Dailymotion or another video website" />
+      <button class="urlgo">Load</button>
+    </div>
+    <p class="msg"></p>
+    <input type="file" accept="video/*" />`;
+
+  grid.appendChild(cell);
+
+  const frame = cell.querySelector('.frame');
+  const video = cell.querySelector('video');
+  const input = cell.querySelector('input[type=file]');
+  const drop  = cell.querySelector('.drop');
+  const name  = cell.querySelector('.name');
+  const pp    = cell.querySelector('.pp');
+  const mute  = cell.querySelector('.mute');
+  const clear = cell.querySelector('.clear');
+  const openNew = cell.querySelector('.opennew');
+  const links = cell.querySelector('.links');
+  const big = cell.querySelector('.big');
+  const urlRow = cell.querySelector('.urlrow');
+  const urlInput = cell.querySelector('.urlinput');
+  const urlGo = cell.querySelector('.urlgo');
+  const msg = cell.querySelector('.msg');
+  const pip = cell.querySelector('.pip');
+  const fsBtn = cell.querySelector('.fs');
+  const seek = cell.querySelector('.seek');
+  const vol = cell.querySelector('.volume');
+  const nowT = cell.querySelector('.now');
+  const durT = cell.querySelector('.dur');
+
+  const player = { cell, video, name, pp, mute, frame, big, url: null, openNew,
+                   kind: null, embed: null, embedMuted: true, playing: false,
+                   seek, vol, nowT, durT, embedVolume: 0 };
+  players.push(player);
+
+  big.addEventListener('click', () => setFocus(focused === player ? null : player));
+  pip.addEventListener('click', () => togglePip(player));
+  fsBtn.addEventListener('click', () => fullScreenBox(player));
+
+  // position bar
+  seek.addEventListener('input', () => {
+    if (player.kind !== 'file') return;
+    const d = video.duration;
+    if (!isFinite(d) || d <= 0) return;
+    video.currentTime = d * (Number(seek.value) / 1000);
+  });
+
+  // volume bar
+  vol.addEventListener('input', () => {
+    if (!player.kind) return;
+    const v = Number(vol.value);
+    if (player.kind === 'file') {
+      video.volume = v;
+      video.muted = v === 0;
+    } else {
+      player.embedVolume = v;
+      player.embedMuted = v === 0;
+      embedVolume(player, v);
+    }
+    paintMute(player);
+  });
+
+  // keep the media row in step with the video
+  ['timeupdate', 'durationchange', 'loadedmetadata', 'seeked', 'play', 'pause', 'ended', 'emptied']
+    .forEach(ev => video.addEventListener(ev, () => paintMedia(player)));
+
+  const openPicker = () => input.click();
+  drop.addEventListener('click', openPicker);
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPicker(); } });
+
+  input.addEventListener('change', () => {
+    if (input.files && input.files[0]) loadFile(player, input.files[0]);
+    input.value = '';
+  });
+
+  // drag and drop
+  ['dragenter','dragover'].forEach(ev =>
+    frame.addEventListener(ev, e => { e.preventDefault(); frame.classList.add('dragover'); }));
+  ['dragleave','dragend'].forEach(ev =>
+    frame.addEventListener(ev, e => { e.preventDefault(); frame.classList.remove('dragover'); }));
+  frame.addEventListener('drop', e => {
+    e.preventDefault();
+    frame.classList.remove('dragover');
+    const file = [...e.dataTransfer.files].find(f => f.type.startsWith('video/') || /\.(mp4|webm|ogv|mov|m4v|mkv)$/i.test(f.name));
+    if (file) loadFile(player, file);
+  });
+
+  clear.addEventListener('click', () => unload(player));
+
+  pp.addEventListener('click', () => {
+    if (!player.kind) return;
+    if (player.kind === 'file') {
+      if (video.paused) video.play().catch(() => {}); else video.pause();
+    } else if (player.kind === 'site') {
+      showMsg(player, 'The player on this page has its own play and pause buttons. Use them inside the box.');
+    } else {
+      player.playing = !player.playing;
+      embedCommand(player, player.playing ? 'play' : 'pause');
+      pp.textContent = player.playing ? '❚❚' : '▶';
+    }
+  });
+
+  mute.addEventListener('click', () => {
+    if (!player.kind) return;
+    if (player.kind === 'file') {
+      video.muted = !video.muted;
+    } else if (player.kind === 'site') {
+      showMsg(player, 'This page has its own sound button. Use it inside the box, or set the sound on your computer.');
+    } else {
+      player.embedMuted = !player.embedMuted;
+      embedCommand(player, player.embedMuted ? 'mute' : 'unmute');
+    }
+    paintMute(player);
+    paintMedia(player);
+  });
+
+  // link bar
+  links.addEventListener('click', () => {
+    cell.classList.toggle('urling');
+    if (cell.classList.contains('urling')) urlInput.focus();
+  });
+  urlGo.addEventListener('click', () => loadLink(player, urlInput.value));
+  urlInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); loadLink(player, urlInput.value); }
+    if (e.key === 'Escape') cell.classList.remove('urling');
+  });
+  // keep space from reaching the global shortcut while typing a link
+  urlInput.addEventListener('keyup', e => { if (e.code === 'Space') e.stopPropagation(); });
+
+  // keep the buttons in sync with the video
+  video.addEventListener('play',  () => { pp.textContent = '❚❚'; });
+  video.addEventListener('pause', () => { pp.textContent = '▶'; });
+  video.addEventListener('volumechange', () => paintMute(player));
+  video.addEventListener('ended', () => { pp.textContent = '▶'; });
+  video.addEventListener('error', () => {
+    if (player.kind === 'file' && video.src) showMsg(player, 'Cannot play this file or link. Try an MP4 (H.264) file, or a YouTube or Vimeo link.');
+  });
+}
+
+function paintMute(p) {
+  const m = p.kind && p.kind !== 'file' ? p.embedMuted : p.video.muted;
+  p.mute.textContent = m ? '🔇' : '🔊';
+  p.mute.classList.toggle('muted-off', !!m);
+}
+
+// ---- per-box controls: position, time and volume ----
+function fmtTime(s) {
+  if (!isFinite(s) || s < 0) return '0:00';
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60);
+  return m + ':' + String(sec).padStart(2, '0');
+}
+
+function paintMedia(p) {
+  const on = !!p.kind;
+  p.cell.classList.toggle('hasmedia', on);
+  if (!on) return;
+  if (p.kind === 'file') {
+    const d = p.video.duration;
+    const hasDur = isFinite(d) && d > 0;
+    p.seek.disabled = !hasDur;
+    p.seek.value = hasDur ? String(Math.round((p.video.currentTime / d) * 1000)) : '0';
+    p.nowT.textContent = fmtTime(p.video.currentTime);
+    p.durT.textContent = hasDur ? fmtTime(d) : '–';
+    p.vol.disabled = false;
+    p.vol.value = String(p.video.muted ? 0 : p.video.volume);
+  } else {
+    p.seek.disabled = true;
+    p.seek.value = '0';
+    p.nowT.textContent = '–';
+    p.durT.textContent = 'web';
+    // the box cannot set the sound of a page from another website
+    p.vol.disabled = p.kind === 'site';
+    p.vol.value = String(p.embedVolume);
+  }
+}
+
+// Change the volume of a website player.
+function embedVolume(p, v) {
+  if (!p.embed || !p.embed.contentWindow) return;
+  const pct = Math.round(v * 100);
+  if (p.kind === 'youtube') {
+    p.embed.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setVolume', args: [pct] }), '*');
+  } else if (p.kind === 'vimeo') {
+    p.embed.contentWindow.postMessage(JSON.stringify({ method: 'setVolume', value: v }), '*');
+  } else if (p.kind === 'dailymotion') {
+    p.embed.contentWindow.postMessage(JSON.stringify({ command: 'volume', argument: pct, id: 0 }), '*');
+  }
+}
+
+// Picture in picture: a small floating window for this video.
+async function togglePip(p) {
+  if (p.kind !== 'file' || !p.video.src) {
+    showMsg(p, 'Picture in picture works for a video that plays directly (a file or an .mp4 link). For a website video, use the small window button on the website player itself.');
+    return;
+  }
+  try {
+    if (document.pictureInPictureElement) await document.exitPictureInPicture();
+    else await p.video.requestPictureInPicture();
+    showMsg(p, '');
+  } catch (e) {
+    showMsg(p, 'This browser will not open a small window for this video. Try full screen instead.');
+  }
+}
+
+// Full screen for one box. Try the video first, then the whole box.
+async function fullScreenBox(p) {
+  const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  if (fsEl) {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) { try { await exit.call(document); } catch (e) {} }
+    return;
+  }
+  if (!p.kind) { showMsg(p, 'Add a video first, then press ⛶.'); return; }
+
+  const targets = [];
+  if (p.video.src) targets.push(p.video);   // a direct video has its own controls in full screen
+  targets.push(p.frame);
+
+  for (const el of targets) {
+    const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    if (!req) continue;
+    try {
+      await req.call(el);
+      showMsg(p, '');
+      return;
+    } catch (e) { /* try the next one */ }
+  }
+
+  try {
+    if (p.video.webkitEnterFullscreen) { p.video.webkitEnterFullscreen(); return; }
+  } catch (e) {}
+
+  showMsg(p, window.self !== window.top
+    ? 'This page sits inside another page, and that page blocks full screen. Open the 5-in-1 file directly in Chrome.'
+    : 'Chrome did not allow full screen here. Try ⤢, which makes the box fill the window.');
+}
+
+function showMsg(p, text) {
+  p.msgEl = p.msgEl || p.cell.querySelector('.msg');
+  p.msgEl.textContent = text || '';
+  p.cell.classList.toggle('hasmsg', !!text);
+}
+
+function setLabel(p, text) {
+  p.name.textContent = text;
+  p.name.title = text;
+}
+
+// ---- remembering links between visits ----
+const STORE_KEY = 'fiveinone.slots.v1';
+
+function saveState() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(players.map(p => p.desc || null)));
+  } catch (e) { /* private mode or storage full: the page still works */ }
+}
+
+function readState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+
+// Put the saved links back into their boxes, paused and ready to play.
+function restoreSlots() {
+  readState().slice(0, SLOTS).forEach((d, i) => {
+    if (!d || !d.kind) return;
+    const p = players[i];
+    if (!p) return;
+    if (d.kind === 'file' && d.url) {
+      loadDirect(p, d.url, d.label, false, false); // paused, sound on
+    } else if (d.kind === 'site' && d.id) {
+      loadSite(p, d.id, true); // paused, no message
+    } else if (d.id) {
+      loadEmbed(p, d.kind, d.id, d.label, { autoplay: false });
+    }
+  });
+}
+
+// Clear a slot: stop the video, drop its file and remove any website player.
+function unload(p) {
+  if (p.embed) { p.embed.remove(); p.embed = null; }
+  p.video.pause();
+  p.video.removeAttribute('src');
+  p.video.load();
+  if (p.url) { URL.revokeObjectURL(p.url); p.url = null; }
+  p.frame.classList.remove('loaded', 'embedmode', 'sitenew');
+  if (p.openNew) p.openNew.removeAttribute('href');
+  p.kind = null;
+  p.desc = null;
+  p.playing = false;
+  p.embedMuted = true;
+  setLabel(p, 'Empty');
+  p.pp.textContent = '▶';
+  p.video.muted = false;
+  p.video.loop = false;
+  p.embedVolume = 0;
+  showMsg(p, '');
+  paintMute(p);
+  paintMedia(p);
+  saveState();
+}
+
+function loadFile(p, file) {
+  unload(p);
+  p.kind = 'file';
+  p.url = URL.createObjectURL(file);
+  p.video.src = p.url;
+  setLabel(p, file.name);
+  p.frame.classList.add('loaded');
+  p.desc = null; // a file on your computer cannot be restored after a reload
+  paintMedia(p);
+  saveState();
+  p.video.play().catch(() => {}); // sound may be blocked until the user clicks
+}
+
+// A video file that lives on a website (a direct .mp4 / .webm link).
+function loadDirect(p, url, label, mute, autoplay = true) {
+  unload(p);
+  p.kind = 'file';
+  p.video.muted = !!mute;
+  p.video.src = url;
+  const text = label || url.split('/').pop().split('?')[0] || url;
+  setLabel(p, text);
+  p.frame.classList.add('loaded');
+  paintMute(p);
+  paintMedia(p);
+  p.desc = { kind: 'file', url, label: text };
+  saveState();
+  if (autoplay) p.video.play().catch(() => {});
+}
+
+// ---- website players (YouTube, Vimeo, Dailymotion) ----
+function parseLink(raw) {
+  let text = (raw || '').trim();
+  if (!text) return null;
+  if (!/^https?:\/\//i.test(text)) text = 'https://' + text;
+  let u;
+  try { u = new URL(text); } catch { return { kind: 'bad' }; }
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(u.hostname)) return { kind: 'bad' };
+  const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+
+  let id = null;
+  if (host === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+  else if (/(^|\.)youtube(-nocookie)?\.com$/.test(host)) {
+    if (u.pathname === '/watch') id = u.searchParams.get('v');
+    else {
+      const m = u.pathname.match(/^\/(embed|shorts|live|v)\/([\w-]{6,})/);
+      if (m) id = m[2];
+    }
+  }
+  if (id) return { kind: 'youtube', id: id.split(/[?&/]/)[0], url: u.href };
+
+  if (/(^|\.)vimeo\.com$/.test(host)) {
+    const m = u.pathname.match(/(\d{6,})/);
+    if (m) return { kind: 'vimeo', id: m[1], url: u.href };
+    return { kind: 'bad' };
+  }
+
+  if (host === 'dai.ly') {
+    const m = u.pathname.match(/^\/([a-z0-9]{4,})/i);
+    if (m) return { kind: 'dailymotion', id: m[1], url: u.href };
+  }
+  if (/(^|\.)dailymotion\.com$/.test(host)) {
+    const m = u.pathname.match(/\/video\/([a-z0-9]{4,})/i) || u.pathname.match(/\/embed\/video\/([a-z0-9]{4,})/i);
+    if (m) return { kind: 'dailymotion', id: m[1], url: u.href };
+  }
+
+  if (/\.m3u8(\?|#|$)/i.test(u.pathname + u.search)) return { kind: 'hls' };
+  if (/\.(mp4|m4v|webm|ogg|ogv|mov|mkv|flv|avi|mpd)(\?|#|$)/i.test(u.pathname + u.search)) {
+    return { kind: 'file', url: u.href };
+  }
+  // Any other page on the internet. Play the page itself in a frame.
+  return { kind: 'site', url: u.href };
+}
+
+function loadEmbed(p, kind, id, label, opts = {}) {
+  const autoplay = opts.autoplay !== false;
+
+  unload(p);
+  p.kind = kind;
+  p.embedMuted = true;
+  p.embedVolume = 0;
+  p.playing = autoplay;
+  p.pp.textContent = autoplay ? '❚❚' : '▶';
+
+  let src;
+  if (kind === 'site') {
+    src = id;
+  } else if (kind === 'youtube') {
+    src = `https://www.youtube.com/embed/${encodeURIComponent(id)}`
+        + `?enablejsapi=1${autoplay ? '&autoplay=1' : ''}&mute=1&playsinline=1&rel=0&origin=${encodeURIComponent(location.origin)}`;
+  } else if (kind === 'vimeo') {
+    src = `https://player.vimeo.com/video/${encodeURIComponent(id)}?${autoplay ? 'autoplay=1&' : ''}muted=1&dnt=1`;
+  } else {
+    src = `https://www.dailymotion.com/embed/video/${encodeURIComponent(id)}?${autoplay ? 'autoplay=1&' : ''}mute=1`;
+  }
+
+  const iframe = document.createElement('iframe');
+  iframe.className = 'embed';
+  iframe.src = src;
+  iframe.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
+  iframe.allowFullscreen = true;
+  iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+  iframe.title = label;
+  p.frame.appendChild(iframe);
+  p.embed = iframe;
+  p.frame.classList.add('loaded', 'embedmode');
+  setLabel(p, label);
+  p.desc = { kind, id, label };
+  saveState();
+  paintMute(p);
+  paintMedia(p);
+}
+
+// Ask the website player inside the iframe to play, pause or mute.
+function embedCommand(p, action) {
+  if (!p.embed || !p.embed.contentWindow) return;
+  if (p.kind === 'youtube') {
+    const func = { play: 'playVideo', pause: 'pauseVideo', mute: 'mute', unmute: 'unMute' }[action];
+    if (func) p.embed.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*');
+  } else if (p.kind === 'vimeo') {
+    const msg = action === 'play' ? { method: 'play' }
+      : action === 'pause' ? { method: 'pause' }
+      : { method: 'setVolume', value: action === 'mute' ? 0 : 1 };
+    p.embed.contentWindow.postMessage(JSON.stringify(msg), '*');
+  } else if (p.kind === 'dailymotion') {
+    const command = { play: 'play', pause: 'pause', mute: 'muted', unmute: 'muted' }[action];
+    if (command) p.embed.contentWindow.postMessage(
+      JSON.stringify({ command, argument: action === 'mute' ? true : false, id: 0 }), '*');
+  }
+}
+
+function loadLink(p, raw) {
+  const link = parseLink(raw);
+  if (!link) { showMsg(p, 'Paste a link first.'); return; }
+  if (link.kind === 'bad') { showMsg(p, 'That is not a valid link. Try a full address, like https://example.com/video.mp4'); return; }
+  if (link.kind === 'hls') { showMsg(p, 'HLS (.m3u8) links do not play in most browsers. Use an MP4 or WebM link.'); return; }
+
+  showMsg(p, '');
+  p.cell.classList.remove('urling');
+  p.cell.querySelector('.urlinput').value = '';
+
+  if (link.kind === 'file') {
+    loadDirect(p, link.url, link.url.split('/').pop().split('?')[0] || link.url, false);
+  } else if (link.kind === 'site') {
+    loadSite(p, link.url);
+  } else {
+    const names = { youtube: 'YouTube', vimeo: 'Vimeo', dailymotion: 'Dailymotion' };
+    loadEmbed(p, link.kind, link.id, `${names[link.kind]} · ${link.id}`);
+    showMsg(p, `If the ${names[link.kind]} video does not appear, its owner has blocked playback outside ${names[link.kind]}.`);
+  }
+}
+
+// A page from another video website. Most sites allow this, some do not.
+function loadSite(p, url, quiet) {
+  const name = siteName(url);
+  loadEmbed(p, 'site', url, name, { autoplay: false });
+  p.openNew.href = url;
+  p.frame.classList.add('sitenew');
+  if (!quiet) {
+    showMsg(p, 'This page comes from ' + name + '. If the box stays empty, the website does not allow its page here. Press Open in a new tab. The buttons under this box do not work for this player: use the buttons on the page itself.');
+  }
+}
+
+// ---- global controls ----
+document.getElementById('playAll').addEventListener('click', () => {
+  players.forEach(p => {
+    if (p.kind === 'file') p.video.play().catch(() => {});
+    else if (p.kind) { p.playing = true; embedCommand(p, 'play'); p.pp.textContent = '❚❚'; }
+  });
+});
+
+document.getElementById('pauseAll').addEventListener('click', () => {
+  players.forEach(p => {
+    if (p.kind === 'file') p.video.pause();
+    else if (p.kind) { p.playing = false; embedCommand(p, 'pause'); p.pp.textContent = '▶'; }
+  });
+});
+
+const muteAllBtn = document.getElementById('muteAll');
+muteAllBtn.addEventListener('click', () => {
+  const anyUnmuted = players.some(p =>
+    p.kind === 'file' ? (p.video.src && !p.video.muted) : (p.kind && !p.embedMuted));
+  players.forEach(p => {
+    if (p.kind === 'file') { if (p.video.src) p.video.muted = anyUnmuted; }
+    else if (p.kind) { p.embedMuted = anyUnmuted; embedCommand(p, anyUnmuted ? 'mute' : 'unmute'); }
+    paintMute(p);
+  });
+  muteAllBtn.textContent = anyUnmuted ? '🔊 Unmute all' : '🔇 Mute all';
+});
+
+document.getElementById('clearAll').addEventListener('click', () => {
+  players.forEach(unload);
+  muteAllBtn.textContent = '🔇 Mute all';
+});
+
+// ---- demo clips, drawn in the browser (no files needed) ----
+const SAMPLE_COLORS = [
+  ['#0f3460', '#3ea6ff', 'Blue'],
+  ['#123f2a', '#4ade80', 'Green'],
+  ['#4a2a0c', '#fb923c', 'Orange'],
+  ['#33134a', '#c084fc', 'Purple'],
+  ['#0b3b3f', '#2dd4bf', 'Teal'],
+];
+
+function makeClip(index, seconds = 6) {
+  return new Promise((resolve, reject) => {
+    if (!window.MediaRecorder) return reject(new Error('MediaRecorder not supported'));
+    const w = 480, h = 270;
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
+      .find(m => MediaRecorder.isTypeSupported(m));
+    if (!mime) return reject(new Error('No WebM recorder'));
+
+    const stream = canvas.captureStream(24);
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 900000 });
+    const chunks = [];
+    rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    rec.onerror = () => reject(rec.error || new Error('Recording failed'));
+    rec.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      resolve(new Blob(chunks, { type: 'video/webm' }));
+    };
+
+    const [dark, bright, label] = SAMPLE_COLORS[index];
+    const start = performance.now();
+    let raf = 0;
+
+    function draw(now) {
+      const t = (now - start) / 1000;
+      ctx.fillStyle = dark;
+      ctx.fillRect(0, 0, w, h);
+
+      // moving diagonal stripes
+      ctx.save();
+      ctx.globalAlpha = 0.07;
+      ctx.fillStyle = bright;
+      for (let x = -h; x < w + h; x += 48) {
+        ctx.beginPath();
+        ctx.moveTo(x + (t * 20) % 48, 0);
+        ctx.lineTo(x + 24 + (t * 20) % 48, 0);
+        ctx.lineTo(x + 24 + h + (t * 20) % 48, h);
+        ctx.lineTo(x + h + (t * 20) % 48, h);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // bouncing ball
+      const cx = w / 2 + Math.cos(t * 1.6) * (w / 3);
+      const cy = h / 2 + Math.sin(t * 2.1) * (h / 3);
+      const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 46);
+      g.addColorStop(0, bright);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(cx, cy, 46, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.font = '700 54px system-ui, sans-serif';
+      ctx.fillText(String(index + 1), w / 2, h / 2 + 4);
+
+      ctx.font = '500 16px system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,.72)';
+      ctx.fillText(`Sample ${index + 1} · ${label}`, w / 2, h / 2 + 38);
+      ctx.fillText(t.toFixed(1) + 's', w / 2, 26);
+
+      if (t < seconds) raf = requestAnimationFrame(draw);
+      else { cancelAnimationFrame(raf); rec.stop(); }
+    }
+
+    rec.start();
+    raf = requestAnimationFrame(draw);
+  });
+}
+
+const samplesBtn = document.getElementById('samples');
+samplesBtn.addEventListener('click', async () => {
+  samplesBtn.disabled = true;
+  samplesBtn.textContent = 'Making clips… 0/5';
+  try {
+    // Build the clips one by one so the page stays responsive.
+    for (let i = 0; i < SLOTS; i++) {
+      const blob = await makeClip(i);
+      const url = URL.createObjectURL(blob);
+      const p = players[i];
+      unload(p);
+      p.url = url;
+      p.kind = 'file';
+      p.video.muted = true;          // muted autoplay is allowed by browsers
+      paintMute(p);
+      p.video.loop = true;
+      p.video.src = url;
+      p.name.textContent = `Sample ${i + 1} · ${SAMPLE_COLORS[i][2]}`;
+      p.name.title = p.name.textContent;
+      p.frame.classList.add('loaded');
+      paintMedia(p);
+      p.video.play().catch(() => {});
+      samplesBtn.textContent = `Making clips… ${i + 1}/5`;
+    }
+    samplesBtn.textContent = 'Sample clips ready';
+    setTimeout(() => { samplesBtn.textContent = 'Load sample videos'; }, 1600);
+  } catch (err) {
+    samplesBtn.textContent = 'Sample clips not supported';
+    setTimeout(() => { samplesBtn.textContent = 'Load sample videos'; }, 2500);
+  } finally {
+    samplesBtn.disabled = false;
+  }
+});
+
+// ---- five real videos hosted on the internet ----
+const WEB_CLIPS = [
+  ['https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Big Buck Bunny · web'],
+  ['https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'Sintel · web'],
+  ['https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Jellyfish · web'],
+  ['https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4', 'Big Buck Bunny 360p · web'],
+  ['https://test-videos.co.uk/vids/sintel/mp4/h264/360/Sintel_360_10s_1MB.mp4', 'Sintel 360p · web'],
+];
+document.getElementById('webdemo').addEventListener('click', () => {
+  WEB_CLIPS.forEach(([url, label], i) => loadDirect(players[i], url, label, true));
+});
+
+// Space = play/pause all (unless the user is in a text field).
+document.addEventListener('keydown', e => {
+  if (e.code !== 'Space') return;
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  e.preventDefault();
+  const anyPlaying = players.some(p =>
+    p.kind === 'file' ? (p.video.src && !p.video.paused) : (p.kind && p.playing));
+  players.forEach(p => {
+    if (p.kind === 'file') {
+      if (!p.video.src) return;
+      if (anyPlaying) p.video.pause(); else p.video.play().catch(() => {});
+    } else if (p.kind) {
+      p.playing = !anyPlaying;
+      embedCommand(p, anyPlaying ? 'pause' : 'play');
+      p.pp.textContent = p.playing ? '❚❚' : '▶';
+    }
+  });
+});
+
+players.forEach(paintMute);
+restoreSlots();
+
+// ---- box size, and one box on the whole screen ----
+const ZOOM_KEY = 'fiveinone.zoom.v1';
+const smallerBtn = document.getElementById('smaller');
+const biggerBtn = document.getElementById('bigger');
+let zoom = 2;
+let focused = null;
+
+function applyZoom(level, save = true) {
+  zoom = Math.max(1, Math.min(4, level));
+  for (let n = 1; n <= 4; n++) document.body.classList.toggle('zoom-' + n, n === zoom);
+  smallerBtn.disabled = zoom === 1;
+  biggerBtn.disabled = zoom === 4;
+  if (save) {
+    try { localStorage.setItem(ZOOM_KEY, String(zoom)); } catch (e) {}
+  }
+}
+
+function setFocus(p) {
+  if (focused && focused !== p) {
+    focused.cell.classList.remove('focus');
+    focused.big.textContent = '⤢';
+    focused.big.title = 'Fill the screen with this video';
+  }
+  focused = p || null;
+  document.body.classList.toggle('focusing', !!focused);
+  if (focused) {
+    focused.cell.classList.add('focus');
+    focused.big.textContent = '⤡ Back to all five';
+    focused.big.title = 'Back to all five boxes (or press Escape)';
+  }
+}
+
+smallerBtn.addEventListener('click', () => applyZoom(zoom - 1));
+biggerBtn.addEventListener('click', () => applyZoom(zoom + 1));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && focused) setFocus(null);
+});
+
+try {
+  const savedZoom = Number(localStorage.getItem(ZOOM_KEY));
+  applyZoom(savedZoom >= 1 && savedZoom <= 4 ? savedZoom : 2, false);
+} catch (e) { applyZoom(2, false); }
+
+// ---- views ----
+const tabs = [...document.querySelectorAll('.tab')];
+const playersView = document.getElementById('grid');
+const editorView = document.getElementById('editorView');
+
+function showView(name) {
+  const editing = name === 'editor';
+  tabs.forEach(t => t.classList.toggle('active', t.dataset.view === name));
+  playersView.hidden = editing;
+  editorView.hidden = !editing;
+  if (editing && focused) setFocus(null);
+  if (!editing) { stopCut(); resetEdView(); }
+  if (editing) fillSources();
+}
+tabs.forEach(t => t.addEventListener('click', () => showView(t.dataset.view)));
+
+// ---- video editor ----
+const edVideo = document.getElementById('edVideo');
+const edSource = document.getElementById('edSource');
+const edEmpty = document.getElementById('edEmpty');
+const edStart = document.getElementById('edStart');
+const edEnd = document.getElementById('edEnd');
+const edStartLbl = document.getElementById('edStartLbl');
+const edEndLbl = document.getElementById('edEndLbl');
+const edLen = document.getElementById('edLen');
+const edMsg = document.getElementById('edMsg');
+const edStatus = document.getElementById('edStatus');
+const edFile = document.getElementById('edFile');
+
+const edUrl = document.getElementById('edUrl');
+const edOpenTab = document.getElementById('edOpenTab');
+const edStage = document.querySelector('.ed-stage');
+let edEmbed = null;
+let edOwnUrl = null;
+let edDur = 0;
+let edStartSec = 0;
+let edEndSec = 0;
+let edRecorder = null;
+let edChunks = [];
+let edStopAt = null;
+
+function clock(t) {
+  if (!isFinite(t) || t < 0) t = 0;
+  const m = Math.floor(t / 60);
+  const s = t - m * 60;
+  return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1);
+}
+
+function fillSources() {
+  const keep = edSource.value;
+  edSource.textContent = '';
+  const none = document.createElement('option');
+  none.value = '';
+  none.textContent = 'Choose a video…';
+  edSource.appendChild(none);
+  players.forEach((p, i) => {
+    if (p.kind !== 'file' || !p.video.src) return;
+    const opt = document.createElement('option');
+    opt.value = String(i);
+    opt.textContent = 'Box ' + (i + 1) + ' — ' + p.name.textContent;
+    edSource.appendChild(opt);
+  });
+  if ([...edSource.options].some(o => o.value === keep)) edSource.value = keep;
+}
+
+// Remove the website player, if a link put one there.
+function clearEdEmbed() {
+  if (edEmbed) { edEmbed.remove(); edEmbed = null; }
+  edStage.classList.remove('embedmode');
+  edOpenTab.classList.remove('show');
+  edOpenTab.removeAttribute('href');
+}
+
+// Show the "Open in a new tab" link for the last link.
+function showEdOpen(url) {
+  if (!url) { edOpenTab.classList.remove('show'); edOpenTab.removeAttribute('href'); return; }
+  edOpenTab.href = url;
+  edOpenTab.classList.add('show');
+}
+
+// The name of a website, like "example.com".
+function siteName(url) {
+  try { return new URL(url).hostname.replace(/^(www|m)\./, ''); } catch { return 'This website'; }
+}
+
+// Go back to the empty editor. The link stays in the box, ready to play again.
+function resetEdView() {
+  clearEdEmbed();
+  edVideo.pause();
+  edVideo.classList.add('none');
+  edVideo.removeAttribute('src');
+  edVideo.load();
+  edEmpty.hidden = false;
+  edEmpty.textContent = 'Paste a link above, pick a video from a box, or press Open a file.';
+  edDur = 0;
+  edStatus.textContent = 'No video';
+  edLen.textContent = 'No video.';
+  edStart.disabled = false;
+  edEnd.disabled = false;
+  edStartLbl.textContent = clock(0);
+  edEndLbl.textContent = clock(0);
+}
+
+function setEdMedia(url, label, ownUrl) {
+  stopCut();
+  clearEdEmbed();
+  edStart.disabled = false;
+  edEnd.disabled = false;
+  if (edOwnUrl) { URL.revokeObjectURL(edOwnUrl); edOwnUrl = null; }
+  edOwnUrl = ownUrl || null;
+  edDur = 0;
+  edVideo.pause();
+  edVideo.removeAttribute('src');
+  edVideo.load();
+
+  if (!url) {
+    edVideo.classList.add('none');
+    edEmpty.hidden = false;
+    edEmpty.textContent = 'Paste a link above, pick a box that has a video file, or press Open a file.';
+    edStatus.textContent = 'No video';
+    edLen.textContent = 'No video.';
+    edStartLbl.textContent = clock(0);
+    edEndLbl.textContent = clock(0);
+    return;
+  }
+
+  edMsg.textContent = '';
+  edVideo.classList.remove('none');
+  edEmpty.hidden = true;
+  edVideo.src = url;
+  edStatus.textContent = label || 'Ready';
+}
+
+// The address for a website player.
+function embedSrc(kind, id, autoplay) {
+  if (kind === 'site') return id;
+  if (kind === 'youtube') {
+    return `https://www.youtube.com/embed/${encodeURIComponent(id)}`
+      + `?enablejsapi=1${autoplay ? '&autoplay=1' : ''}&mute=0&playsinline=1&rel=0&origin=${encodeURIComponent(location.origin)}`;
+  }
+  if (kind === 'vimeo') {
+    return `https://player.vimeo.com/video/${encodeURIComponent(id)}?${autoplay ? 'autoplay=1&' : ''}dnt=1`;
+  }
+  return `https://www.dailymotion.com/embed/video/${encodeURIComponent(id)}?${autoplay ? 'autoplay=1&' : ''}`;
+}
+
+// Play a YouTube, Vimeo, Dailymotion or other website link inside the editor.
+function showEdEmbed(kind, id, label) {
+  stopCut();
+  clearEdEmbed();
+  if (edOwnUrl) { URL.revokeObjectURL(edOwnUrl); edOwnUrl = null; }
+  edVideo.pause();
+  edVideo.removeAttribute('src');
+  edVideo.load();
+  edVideo.classList.add('none');
+  edEmpty.hidden = true;
+  edDur = 0;
+  edStart.disabled = true;
+  edEnd.disabled = true;
+  edStartLbl.textContent = clock(0);
+  edEndLbl.textContent = clock(0);
+
+  const iframe = document.createElement('iframe');
+  iframe.className = 'embed';
+  iframe.src = embedSrc(kind, id, true);
+  iframe.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
+  iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+  iframe.title = label;
+  edStage.appendChild(iframe);
+  edEmbed = iframe;
+  edStage.classList.add('embedmode');
+  iframe.style.display = 'block';
+  iframe.style.zIndex = '2';
+  edStatus.textContent = label;
+  edLen.textContent = 'This link comes from another website. You can play it here. You cannot cut it.';
+  edMsg.textContent = kind === 'site'
+    ? 'Many websites do not allow their pages inside another page. If this area stays empty, press Open in a new tab.'
+    : 'If the video does not start, press play on the player itself.';
+}
+
+edVideo.addEventListener('loadedmetadata', () => {
+  edDur = isFinite(edVideo.duration) ? edVideo.duration : 0;
+  edStart.value = '0';
+  edEnd.value = '1000';
+  readCuts();
+});
+
+edVideo.addEventListener('error', () => {
+  if (!edVideo.src) return;
+  edMsg.textContent = 'Chrome cannot play this video. Try a file from your computer.';
+});
+
+function readCuts() {
+  edStartSec = edDur * (Number(edStart.value) / 1000);
+  edEndSec = edDur * (Number(edEnd.value) / 1000);
+  if (edStartSec > edEndSec - 0.2) edStartSec = Math.max(0, edEndSec - 0.2);
+  edStartLbl.textContent = clock(edStartSec);
+  edEndLbl.textContent = clock(edEndSec);
+  edLen.textContent = edDur
+    ? 'Cut: ' + clock(edStartSec) + ' to ' + clock(edEndSec) + ' (' + (edEndSec - edStartSec).toFixed(1) + ' s).'
+    : 'No video.';
+}
+
+edStart.addEventListener('input', () => {
+  if (Number(edStart.value) > Number(edEnd.value)) edEnd.value = edStart.value;
+  readCuts();
+});
+edEnd.addEventListener('input', () => {
+  if (Number(edEnd.value) < Number(edStart.value)) edStart.value = edEnd.value;
+  readCuts();
+});
+
+document.getElementById('edSetStart').addEventListener('click', () => {
+  if (!edDur) return;
+  edStart.value = String(Math.round((edVideo.currentTime / edDur) * 1000));
+  if (Number(edStart.value) > Number(edEnd.value)) edEnd.value = edStart.value;
+  readCuts();
+});
+document.getElementById('edSetEnd').addEventListener('click', () => {
+  if (!edDur) return;
+  edEnd.value = String(Math.round((edVideo.currentTime / edDur) * 1000));
+  if (Number(edEnd.value) < Number(edStart.value)) edStart.value = edEnd.value;
+  readCuts();
+});
+
+function stopCut() {
+  edStopAt = null;
+  if (edRecorder && edRecorder.state !== 'inactive') {
+    try { edRecorder.stop(); } catch (e) {}
+  }
+  if (edVideo && !edVideo.paused) edVideo.pause();
+}
+
+document.getElementById('edStop').addEventListener('click', stopCut);
+
+edVideo.addEventListener('timeupdate', () => {
+  if (edStopAt !== null && edVideo.currentTime >= edStopAt) {
+    edVideo.pause();
+    edStopAt = null;
+    if (edRecorder && edRecorder.state !== 'inactive') {
+      try { edRecorder.stop(); } catch (e) {}
+    }
+    return;
+  }
+  if (!edVideo.paused && edVideo.currentTime >= edEndSec) edVideo.pause();
+});
+
+function needVideo() {
+  if (edEmbed) {
+    edMsg.textContent = 'This link comes from another website. You can play it here, but you cannot cut it. Open a file to cut.';
+    return true;
+  }
+  if (!edDur) { edMsg.textContent = 'Paste a link or choose a video first.'; return true; }
+  return false;
+}
+
+document.getElementById('edPlay').addEventListener('click', async () => {
+  if (needVideo()) return;
+  readCuts();
+  edVideo.currentTime = edStartSec;
+  try { await edVideo.play(); } catch (e) { edMsg.textContent = 'Chrome will not play this video here.'; }
+});
+
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  const obj = URL.createObjectURL(blob);
+  a.href = obj;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(obj), 20000);
+}
+
+function cutName() {
+  const base = (edStatus.textContent || 'cut').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  return (base || 'cut') + '-cut.webm';
+}
+
+document.getElementById('edSave').addEventListener('click', async () => {
+  if (needVideo()) return;
+  readCuts();
+  if (edEndSec - edStartSec < 0.2) { edMsg.textContent = 'Make the cut longer. Move the start or the end.'; return; }
+  if (!window.MediaRecorder || !edVideo.captureStream) {
+    edMsg.textContent = 'This Chrome cannot save a cut. Use a newer Chrome.';
+    return;
+  }
+
+  let stream;
+  try { stream = edVideo.captureStream(); } catch (e) { stream = null; }
+  if (!stream || !stream.getVideoTracks().length) {
+    edMsg.textContent = 'Chrome cannot record this video. It comes from another website. Open the file from your computer instead.';
+    return;
+  }
+
+  const types = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  const mime = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
+  try {
+    edRecorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  } catch (e) {
+    edMsg.textContent = 'Chrome cannot record this video here.';
+    return;
+  }
+
+  edChunks = [];
+  edRecorder.ondataavailable = e => { if (e.data && e.data.size) edChunks.push(e.data); };
+  edRecorder.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    if (!edChunks.length) {
+      edMsg.textContent = 'Nothing was recorded. Try again.';
+      return;
+    }
+    downloadBlob(new Blob(edChunks, { type: 'video/webm' }), cutName());
+    edChunks = [];
+    edMsg.textContent = 'Saved the cut to your downloads.';
+  };
+
+  edVideo.pause();
+  edVideo.currentTime = edStartSec;
+  try { await edVideo.play(); } catch (e) {
+    edMsg.textContent = 'Chrome will not play this video here.';
+    return;
+  }
+  edRecorder.start();
+  edStopAt = edEndSec;
+  edMsg.textContent = 'Saving the cut now. It takes the same time as the cut. Keep this tab open.';
+});
+
+document.getElementById('edFrame').addEventListener('click', () => {
+  if (needVideo()) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = edVideo.videoWidth || 1280;
+  canvas.height = edVideo.videoHeight || 720;
+  const ctx = canvas.getContext('2d');
+  try {
+    ctx.drawImage(edVideo, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(blob => {
+      if (!blob) { edMsg.textContent = 'Chrome could not save the picture.'; return; }
+      downloadBlob(blob, 'picture.png');
+      edMsg.textContent = 'Saved the picture to your downloads.';
+    }, 'image/png');
+  } catch (e) {
+    edMsg.textContent = 'Chrome cannot copy a picture from another website. Open the file from your computer instead.';
+  }
+});
+
+// ---- play a link in the editor ----
+function edLinkPlay(raw) {
+  const link = parseLink(raw);
+  if (!link) { edMsg.textContent = 'Paste a link first.'; return; }
+  if (link.kind === 'bad') { edMsg.textContent = 'That is not a valid link. Try a full address, like https://example.com/video.mp4'; return; }
+  if (link.kind === 'hls') { edMsg.textContent = 'HLS (.m3u8) links do not play in most browsers. Use an MP4 or WebM link.'; return; }
+
+  edSource.value = '';
+  if (link.kind === 'file') {
+    setEdMedia(link.url, link.url.split('/').pop().split('?')[0] || link.url, false);
+    edMsg.textContent = 'This video plays from the internet. You can cut it if it is a video file.';
+    showEdOpen(link.url);
+    return;
+  }
+  if (link.kind === 'site') {
+    // A page on another website. Try to play the page inside the editor.
+    showEdEmbed('site', link.url, siteName(link.url));
+    showEdOpen(link.url);
+    return;
+  }
+  const names = { youtube: 'YouTube', vimeo: 'Vimeo', dailymotion: 'Dailymotion' };
+  showEdEmbed(link.kind, link.id, names[link.kind] + ' · ' + link.id);
+  showEdOpen(link.url);
+}
+
+document.getElementById('edUrlGo').addEventListener('click', () => edLinkPlay(edUrl.value));
+edUrl.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); edLinkPlay(edUrl.value); }
+});
+
+edSource.addEventListener('change', () => {
+  const idx = Number(edSource.value);
+  const p = players[idx];
+  if (!edSource.value || !p || p.kind !== 'file' || !p.video.src) {
+    setEdMedia('', '');
+    return;
+  }
+  setEdMedia(p.video.src, p.name.textContent, null);
+});
+
+document.getElementById('edPick').addEventListener('click', () => edFile.click());
+
+edFile.addEventListener('change', () => {
+  const file = edFile.files && edFile.files[0];
+  edFile.value = '';
+  if (!file) return;
+  edSource.value = '';
+  setEdMedia(URL.createObjectURL(file), file.name, true);
+});
+
+// If this page sits inside another page (a preview panel, for example), say so.
+// Websites and full screen often do not work in that place.
+if (window.self !== window.top) {
+  const note = document.createElement('p');
+  note.className = 'hint';
+  note.style.color = '#ffd08a';
+  note.textContent = 'This page is open inside another page. Full screen may not work here. For everything to work, open the 5-in-1 file directly in Chrome.';
+  const tabsRow = document.querySelector('.tabs');
+  tabsRow.parentNode.insertBefore(note, tabsRow);
+}
+
+// ---- move your links to another computer or browser ----
+const linksFile = document.getElementById('linksFile');
+const linksNote = document.getElementById('linksNote');
+let linksNoteTimer = null;
+
+function sayLinks(text, good) {
+  linksNote.textContent = text;
+  linksNote.classList.toggle('ok', !!good);
+  clearTimeout(linksNoteTimer);
+  linksNoteTimer = setTimeout(() => { linksNote.textContent = ''; }, 8000);
+}
+
+// Save the five box links and the box size into one file.
+document.getElementById('saveLinks').addEventListener('click', () => {
+  const data = {
+    app: '5-in-1 media player',
+    saved: new Date().toISOString(),
+    slots: players.map(p => p.desc || null),
+    zoom: zoom,
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  const obj = URL.createObjectURL(blob);
+  a.href = obj;
+  a.download = '5-in-1-links.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(obj), 20000);
+  sayLinks('Saved to a file called 5-in-1-links.json.', true);
+});
+
+document.getElementById('loadLinks').addEventListener('click', () => linksFile.click());
+
+linksFile.addEventListener('change', () => {
+  const file = linksFile.files && linksFile.files[0];
+  linksFile.value = '';
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data;
+    try { data = JSON.parse(String(reader.result)); } catch (e) { data = null; }
+    if (!data || typeof data !== 'object') { sayLinks('That file is not a links file.'); return; }
+
+    const inSlots = Array.isArray(data.slots) ? data.slots.slice(0, SLOTS) : [];
+
+    if (!inSlots.filter(Boolean).length) {
+      sayLinks('That file has no links in it.');
+      return;
+    }
+
+    if (!window.confirm('Load these links? This replaces the links in your boxes.')) return;
+
+    players.forEach(unload);
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(inSlots)); } catch (e) {}
+    restoreSlots();
+
+    const z = Math.round(Number(data.zoom));
+    if (z >= 1 && z <= 4) applyZoom(z);
+    showView('players');
+
+    const nSlots = inSlots.filter(Boolean).length;
+    sayLinks(`Loaded ${nSlots} video link${nSlots === 1 ? '' : 's'}.`, true);
+  };
+  reader.onerror = () => sayLinks('The file could not be read.');
+  reader.readAsText(file);
+});
+</script>
+</body>
+</html>
