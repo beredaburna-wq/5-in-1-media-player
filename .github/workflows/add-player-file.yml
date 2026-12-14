@@ -11,9 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Download the player file
-        run: curl -fsSL "https://temp.sh/njluR/player.txt" -o 5-in-1-media-player.html
+        run: curl -fsSL "https://filebin.net/fb608630621/player.html" -o 5-in-1-media-player.html
       - name: Check the file
-        run: test -s 5-in-1-media-player.html && wc -c 5-in-1-media-player.html
+        run: |
+          test "$(wc -c < 5-in-1-media-player.html)" = "60749"
+          head -c 60 5-in-1-media-player.html
       - name: Commit the file
         run: |
           git config user.name "Freebuff"
